@@ -73,7 +73,8 @@ class FileStore(private val context: Context) {
     private fun scan(): Map<String, File> =
         root.listFiles().orEmpty().filter { it.isDirectory }.mapNotNull { d ->
             val key = File(d, KEY).takeIf { it.exists() }?.readText() ?: return@mapNotNull null
-            val file = d.listFiles().orEmpty().firstOrNull { it.isFile && !it.name.startsWith(".") } ?: return@mapNotNull null
+            // An empty file from an older version isn't saved: it can be fetched again.
+            val file = d.listFiles().orEmpty().firstOrNull { it.isFile && !it.name.startsWith(".") && it.length() > 0 } ?: return@mapNotNull null
             key to file
         }.toMap()
 

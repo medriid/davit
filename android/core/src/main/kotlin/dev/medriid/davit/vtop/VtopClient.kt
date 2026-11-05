@@ -618,6 +618,7 @@ class VtopClient(
                     onProgress(done, total)
                 }
             }
+            if (done == 0L) throw UnexpectedPage("VTOP sent an empty file. It may be broken on VTOP's side, so try again later.")
             Download(fileNameOf(disposition) ?: path.trimEnd('/').substringAfterLast('/'), type.ifEmpty { "application/octet-stream" }, done)
         }
     }

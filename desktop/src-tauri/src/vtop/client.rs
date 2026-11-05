@@ -16,6 +16,8 @@ use std::sync::Arc;
 use tokio::io::AsyncWriteExt;
 
 pub const BASE: &str = "https://vtop.vit.ac.in/vtop";
+/// VTOP answered with a file that has nothing in it.
+const EMPTY_FILE: &str = "VTOP sent an empty file. It may be broken on VTOP's side, so try again later.";
 const AGENT: &str = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36";
 
 #[derive(Debug, thiserror::Error)]
@@ -381,10 +383,15 @@ impl Vtop {
                 return Err(VtopError::Unexpected("VTOP sent a page instead of the file.".into()));
             }
             let mut file = tokio::fs::File::create(target).await.map_err(|_| VtopError::Unexpected("Couldn't write the file.".into()))?;
+            let mut written = 0u64;
             while let Some(chunk) = resp.chunk().await? {
                 file.write_all(&chunk).await.map_err(|_| VtopError::Unexpected("Couldn't write the file.".into()))?;
+                written += chunk.len() as u64;
             }
             file.flush().await.ok();
+            if written == 0 {
+                return Err(VtopError::Unexpected(EMPTY_FILE.into()));
+            }
             return Ok((p::file_name_of(disposition.as_deref()), kind));
         }
         Err(VtopError::SessionExpired)

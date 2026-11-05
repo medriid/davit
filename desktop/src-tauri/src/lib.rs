@@ -479,19 +479,37 @@ fn downloads() -> Option<PathBuf> {
     dirs::download_dir().map(|d| d.join("daVIT"))
 }
 
+/// The complete file in a preview folder. An interrupted download or an empty file doesn't count
+/// and is cleared, so the next try fetches it again.
+fn finished_file(folder: &std::path::Path) -> Option<PathBuf> {
+    let mut found = None;
+    for path in std::fs::read_dir(folder).ok()?.flatten().map(|e| e.path()).filter(|p| p.is_file()) {
+        let broken = path.file_name().is_some_and(|n| n == ".part") || path.metadata().map(|m| m.len() == 0).unwrap_or(true);
+        if broken {
+            std::fs::remove_file(&path).ok();
+        } else if found.is_none() {
+            found = Some(path);
+        }
+    }
+    found
+}
+
 /// Fetches a file VTOP serves into the preview cache, ready to read here. [save] also keeps a
 /// copy in Downloads/daVIT.
 #[tauri::command]
 async fn fetch_file(app: State<'_, App>, kind: String, args: BTreeMap<String, String>, key: String, save: bool) -> Out<Value> {
     let folder = app.store.previews().join(safe_name(&key));
-    let existing = std::fs::read_dir(&folder).ok().and_then(|mut d| d.find_map(|e| e.ok().map(|e| e.path()).filter(|p| p.is_file())));
-    let path = match existing {
+    let path = match finished_file(&folder) {
         Some(p) => p,
         None => {
             std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
             let tmp = folder.join(".part");
             let mut v = app.vtop.lock().await;
-            let (name, kind_of) = v.fetch_file(&kind, &args, &tmp).await.map_err(err)?;
+            let fetched = v.fetch_file(&kind, &args, &tmp).await;
+            if fetched.is_err() {
+                std::fs::remove_file(&tmp).ok();
+            }
+            let (name, kind_of) = fetched.map_err(err)?;
             keep_session(&app, &v).await;
             let mut name = safe_name(&name.unwrap_or_else(|| key.clone()));
             if kind_of == "application/pdf" && !name.to_lowercase().ends_with(".pdf") {
@@ -583,4 +601,23 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("daVIT");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::finished_file;
+
+    #[test]
+    fn only_a_complete_file_counts_as_fetched() {
+        let dir = std::env::temp_dir().join(format!("davit-finished-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".part"), b"half").unwrap();
+        std::fs::write(dir.join("empty.pdf"), b"").unwrap();
+        assert_eq!(finished_file(&dir), None);
+        assert!(std::fs::read_dir(&dir).unwrap().next().is_none(), "broken files are cleared");
+
+        std::fs::write(dir.join("notes.pdf"), b"PDFDATA").unwrap();
+        assert_eq!(finished_file(&dir), Some(dir.join("notes.pdf")));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

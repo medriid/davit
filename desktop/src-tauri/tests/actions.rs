@@ -69,8 +69,16 @@ async fn serve(log: Log) -> String {
                     }
                     let path = text.split_whitespace().nth(1).unwrap_or("").to_string();
                     log.lock().unwrap().push((path.clone(), text.clone()));
-                    let reply = answer(&path);
-                    let out = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{}", reply.len(), reply);
+                    let material = path.ends_with("/downloadCourseMaterialFacultyPdf");
+                    let reply = if !material {
+                        answer(&path)
+                    } else if text.contains("fileId=empty") {
+                        String::new()
+                    } else {
+                        "PDFDATA".to_string()
+                    };
+                    let kind = if material { "application/pdf" } else { "text/html" };
+                    let out = format!("HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\n\r\n{}", reply.len(), reply);
                     sock.write_all(out.as_bytes()).await.ok();
                     buf.clear();
                 }
@@ -226,6 +234,22 @@ async fn an_upload_then_its_emailed_code() {
     assert!(matches!(done, UploadOutcome::Uploaded { .. }), "{done:?}");
     let body = last(&log, "doDAssignmentOtpUpload");
     assert!(body.contains(&format!("name=\"{otp_field}\"")) && body.contains("123456") && !body.contains(" 123456 "), "{body}");
+}
+
+#[tokio::test]
+async fn an_empty_file_is_refused_and_a_real_one_saved() {
+    let (mut v, _) = signed_in().await;
+    let dir = std::env::temp_dir().join(format!("davit-download-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let target = dir.join(".part");
+    let args = |id: &str| BTreeMap::from([("fileId".to_string(), id.to_string())]);
+
+    let empty = v.fetch_file("material", &args("empty"), &target).await.unwrap_err();
+    assert!(empty.to_string().contains("empty file"), "{empty}");
+
+    v.fetch_file("material", &args("real"), &target).await.unwrap();
+    assert_eq!(std::fs::read(&target).unwrap(), b"PDFDATA");
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 #[tokio::test]

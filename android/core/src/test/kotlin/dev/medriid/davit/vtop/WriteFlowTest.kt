@@ -62,7 +62,7 @@ class WriteFlowTest {
                     "/vtop/hostels/late/hour/student/request/2" -> page(res(slipForm))
                     "/vtop/hostels/late/hour/student/request/3" -> page("<p id=\"DataBlockMessage\">Request submitted successfully</p>")
                     "/vtop/downloadCourseMaterialFacultyPdf" -> MockResponse()
-                        .setBody(Buffer().write(ByteArray(150_000) { (it % 251).toByte() }))
+                        .setBody(Buffer().write(ByteArray(if ("fileId=empty" in bodies.last()) 0 else 150_000) { (it % 251).toByte() }))
                         .addHeader("Content-Type", "application/pdf")
                         .addHeader("Content-Disposition", "attachment; filename=\"FALL_BXYZ101_notes.pdf\"")
                     "/vtop/downloadSpotLightViewFile/101" -> page("<form id=\"vtopLoginForm\"></form>")
@@ -266,6 +266,16 @@ class WriteFlowTest {
         assertEquals(150_000, out.size())
         assertTrue(calls > 0)
         assertTrue(bodies.last().contains("fileId=2026000101"))
+    }
+
+    @Test
+    fun anEmptyFileIsRefused() {
+        try {
+            client().downloadMaterial("empty", ByteArrayOutputStream())
+            fail("expected UnexpectedPage")
+        } catch (e: UnexpectedPage) {
+            assertTrue(e.message!!.contains("empty file"))
+        }
     }
 
     @Test
