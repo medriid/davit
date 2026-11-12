@@ -42,7 +42,7 @@ const AlertPrefs = {
 };
 
 const courseKey = (code, type) => `${code}|${Rules.isLab(type) ? "lab" : "theory"}`;
-const below = (r, line) => r.total > 0 && r.attended * 100 < line * r.total;
+const below = (r, line) => r.total > 0 && r.attended * 100 <= (line - 1) * r.total;
 
 const Background = {
   on: () => localStore.get("background", "1") === "1",
@@ -203,7 +203,7 @@ const Alerts = {
       const skips = row ? Rules.canSkipNow(row) : 0;
       const text = !row ? `In ${left} min · ${slot.isLab ? "Lab" : "Theory"}`
         : Rules.atRisk(row) ? `You're at ${Rules.percent(row)}%. Attend the next ${Rules.mustAttend(row)} to get back to 75%.`
-          : skips === 0 ? `${Rules.percent(row)}% now. Miss this one and you drop to ${Math.floor((row.attended * 100) / (row.total + 1))}%, below 75.`
+          : skips === 0 ? `${Rules.percent(row)}% now. Miss this one and you drop to ${Rules.afterMissing(row, 1)}%, below 75.`
             : `${Rules.percent(row)}% · ${skips} skip${skips === 1 ? "" : "s"} left.`;
       out.push({ key: `class:${slot.course.classId}|${slot.meeting.slot}|${Dates.iso(now)}T${slot.meeting.start}`, title: `${slot.course.courseName} at ${Dates.clock(slot.meeting.start)}${slot.course.venue ? ` · ${slot.course.venue}` : ""}`, text });
     }

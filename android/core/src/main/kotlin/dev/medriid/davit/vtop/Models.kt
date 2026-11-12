@@ -14,7 +14,7 @@ data class AttendanceRow(
     val classType: String,
     val attended: Int,
     val total: Int,
-    /** VTOP's own figure as it prints it (may be rounded up; the app shows its own, rounded down). Null if unreadable. */
+    /** VTOP's own figure as it prints it (the app works out its own, rounded up the same way). Null if unreadable. */
     val vtopPercent: Int?,
     /** VL... class id, from the detail link. Empty if VTOP didn't give one. */
     val classId: String,

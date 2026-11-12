@@ -1,13 +1,15 @@
-// The app's rules, the same as Android's. Attendance is integer arithmetic on the exact fraction:
-// 75% means 4·attended ≥ 3·total, and a shown percentage rounds down, so "75%" always means in.
+// The app's rules, the same as Android's. VIT counts attendance rounded up (74.01% is 75%), so
+// a shown percentage is the ceiling and "in" is integer arithmetic: 100·attended > 74·total.
 "use strict";
 
 const Rules = {
-  percent: (r) => (r.total === 0 ? 100 : Math.floor((r.attended * 100) / r.total)),
-  atRisk: (r) => 4 * r.attended < 3 * r.total,
-  canSkipNow: (r) => Math.max(0, Math.trunc((4 * r.attended - 3 * r.total) / 3)),
-  mustAttend: (r) => Math.max(0, 3 * r.total - 4 * r.attended),
-  skipTillEnd: (r, left) => Math.floor((4 * r.attended + left - 3 * r.total) / 4),
+  percent: (r) => (r.total === 0 ? 100 : Math.ceil((r.attended * 100) / r.total)),
+  afterMissing: (r, n) => (r.total + n === 0 ? 100 : Math.ceil((r.attended * 100) / (r.total + n))),
+  belowAfterMissing: (r, n) => r.total + n > 0 && 100 * r.attended <= 74 * (r.total + n),
+  atRisk: (r) => r.total > 0 && 100 * r.attended <= 74 * r.total,
+  canSkipNow: (r) => (Rules.atRisk(r) ? 0 : Math.max(0, Math.floor((100 * r.attended - 74 * r.total - 1) / 74))),
+  mustAttend: (r) => (Rules.atRisk(r) ? Math.floor((74 * r.total - 100 * r.attended) / 26) + 1 : 0),
+  skipTillEnd: (r, left) => (r.total + left === 0 ? 0 : Math.floor((100 * r.attended + 26 * left - 74 * r.total - 1) / 100)),
   exempt: (s) => (s.grades?.cgpa ?? 0) >= 9,
 
   hint(r, left) {
@@ -20,7 +22,7 @@ const Rules = {
     return `can skip ${k} of the ${left} left`;
   },
 
-  // The mean of each course's exact fraction, rounded down once at the end.
+  // The mean of each course's exact fraction, rounded up once at the end.
   overall(rows) {
     const held = rows.filter((r) => r.total > 0);
     if (!held.length) return null;
@@ -29,7 +31,8 @@ const Rules = {
       num = num * BigInt(r.total) + BigInt(r.attended) * den;
       den *= BigInt(r.total);
     }
-    return Number((num * 100n) / (den * BigInt(held.length)));
+    const d = den * BigInt(held.length);
+    return Number((num * 100n + d - 1n) / d);
   },
 
   isLab: (type) => /lab/i.test(type || ""),

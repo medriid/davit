@@ -43,6 +43,7 @@ import java.util.Locale
 import dev.medriid.davit.data.THRESHOLD
 import dev.medriid.davit.data.afterMissing
 import dev.medriid.davit.data.atRisk
+import dev.medriid.davit.data.belowAfterMissing
 import dev.medriid.davit.data.hint
 import dev.medriid.davit.data.isLabType
 import dev.medriid.davit.data.percent
@@ -182,7 +183,7 @@ private fun CourseCard(row: AttendanceRow, remaining: Int?, history: List<Attend
                     Row(Modifier.padding(vertical = 2.dp)) {
                         InkText("$n class${if (n > 1) "es" else ""}", modifier = Modifier.weight(1f))
                         InkText(
-                            "$after%" + if (4 * row.attended < 3 * (row.total + n) && !risk) "  ✕" else "",
+                            "$after%" + if (row.belowAfterMissing(n) && !risk) "  ✕" else "",
                             style = RisoType.body.copy(fontWeight = FontWeight.SemiBold),
                         )
                     }

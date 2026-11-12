@@ -39,7 +39,7 @@ data class LeaveImpact(
  * Every course after missing [dates] (past ones are ignored: VTOP already has them),
  * assuming every other class until the last of them is attended. Day orders, holidays,
  * exam days and each course's last teaching day come from the calendar, and the 75%
- * line is checked on the exact fraction, never a rounded percentage.
+ * line is checked in integer arithmetic on the percentage rounded up, as VIT counts it.
  */
 fun Snapshot.afterLeave(dates: Set<LocalDate>, at: LocalDateTime): List<LeaveImpact> {
     val week = weekOf(this)

@@ -24,21 +24,27 @@ fun isLabType(type: String) = "lab" in type.lowercase()
 val AttendanceRow.key: String get() = "$courseCode|$classType"
 
 /*
- * The 75% rule (with CGPA under 9) is on the exact fraction: 30/40 is in, 74.5% is out
- * even though VTOP may print it as 75%. So the shown percentage rounds *down* (a "75%"
- * on screen always means you're in), and every check below is integer arithmetic on
- * attended/total, with 75% as 4·attended ≥ 3·total, so no floating-point edge can
- * tip a borderline course either way.
+ * The 75% rule (with CGPA under 9) is on the percentage rounded *up*: 74.01% counts as 75%
+ * and is in, exactly 74% is out. So the shown percentage is the ceiling (a "75%" on screen
+ * always means you're in), and every check below is integer arithmetic on attended/total,
+ * with "in" as 100·attended > 74·total, so no floating-point edge can tip a borderline
+ * course either way.
  */
 
-/** attended/total as a whole percentage, rounded down. */
+/** attended/total as a whole percentage, rounded up. */
 val AttendanceRow.percent: Int
-    get() = if (total == 0) 100 else attended * 100 / total
+    get() = if (total == 0) 100 else ceilDiv(attended * 100, total)
+
+/** a/b rounded up, for a ≥ 0 and b > 0. */
+private fun ceilDiv(a: Int, b: Int) = (a + b - 1) / b
+
+/** At or above 75% once rounded up: more than 74% on the exact fraction. */
+private fun inLine(attended: Int, total: Int) = total == 0 || 100 * attended > 74 * total
 
 /**
- * The mean of every course's exact attended/total, rounded down once at the end; each
+ * The mean of every course's exact attended/total, rounded up once at the end; each
  * course counts the same however many classes it has. Exact (a common denominator) so
- * the floor can't slip; null when no course has held a class.
+ * the ceiling can't slip; null when no course has held a class.
  */
 fun overallPercent(rows: List<AttendanceRow>): Int? {
     val held = rows.filter { it.total > 0 }
@@ -50,22 +56,26 @@ fun overallPercent(rows: List<AttendanceRow>): Int? {
         num = num * t + r.attended.toBigInteger() * den
         den *= t
     }
-    return (num * 100.toBigInteger() / (den * held.size.toBigInteger())).toInt()
+    val d = den * held.size.toBigInteger()
+    return ((num * 100.toBigInteger() + d - BigInteger.ONE) / d).toInt()
 }
 
-val AttendanceRow.atRisk: Boolean get() = 4 * attended < 3 * total
+val AttendanceRow.atRisk: Boolean get() = !inLine(attended, total)
 
 /** Classes you can miss in a row from now and still sit at or above 75%. */
 val AttendanceRow.canSkipNow: Int
-    get() = ((4 * attended - 3 * total) / 3).coerceAtLeast(0)
+    get() = if (atRisk) 0 else Math.floorDiv(100 * attended - 74 * total - 1, 74).coerceAtLeast(0)
 
 /** Classes to attend in a row to climb back to 75%. */
 val AttendanceRow.mustAttend: Int
-    get() = (3 * total - 4 * attended).coerceAtLeast(0)
+    get() = if (atRisk) (74 * total - 100 * attended) / 26 + 1 else 0
 
-/** The percentage (rounded down) after missing the next [n] classes. */
+/** Whether missing the next [n] classes takes this course below 75%. */
+fun AttendanceRow.belowAfterMissing(n: Int): Boolean = !inLine(attended, total + n)
+
+/** The percentage (rounded up) after missing the next [n] classes. */
 fun AttendanceRow.afterMissing(n: Int): Int =
-    if (total + n == 0) 100 else attended * 100 / (total + n)
+    if (total + n == 0) 100 else ceilDiv(attended * 100, total + n)
 
 fun AttendanceRow.hint(): String =
     if (atRisk) "attend the next $mustAttend to reach 75%"
@@ -228,7 +238,8 @@ fun countOn(meetings: List<Meeting>, cal: AcademicCalendar?, d: LocalDate, at: L
 }
 
 /** How many of the [remaining] classes you can miss and still finish at or above 75%. Negative: out of reach. */
-fun AttendanceRow.skipTillEnd(remaining: Int): Int = Math.floorDiv(4 * attended + remaining - 3 * total, 4)
+fun AttendanceRow.skipTillEnd(remaining: Int): Int =
+    if (total + remaining == 0) 0 else Math.floorDiv(100 * attended + 26 * remaining - 74 * total - 1, 100)
 
 /** The hint under a course: a semester budget when [remaining] is known, else the next-classes version. */
 fun AttendanceRow.hint(remaining: Int?): String {

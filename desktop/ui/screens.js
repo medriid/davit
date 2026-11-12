@@ -247,7 +247,7 @@ function screenAttendance(s) {
       body.replaceChildren(...(open.has(r) ? [
         h("hr.hair"),
         label("If you miss the next…"),
-        [1, 2, 3, 5].map((n) => h("div.row", { style: { padding: "1px 0" } }, h("div.grow", null, `${n} class${n > 1 ? "es" : ""}`), h("span.strong", null, `${Math.floor((r.attended * 100) / (r.total + n))}%${4 * r.attended < 3 * (r.total + n) && !Rules.atRisk(r) ? "  ✕" : ""}`))),
+        [1, 2, 3, 5].map((n) => h("div.row", { style: { padding: "1px 0" } }, h("div.grow", null, `${n} class${n > 1 ? "es" : ""}`), h("span.strong", null, `${Rules.afterMissing(r, n)}%${Rules.belowAfterMissing(r, n) && !Rules.atRisk(r) ? "  ✕" : ""}`))),
         days.length ? small((() => {
           const missed = days.filter((d) => d.status === "Absent");
           return missed.length ? `Missed: ${missed.slice(-12).map((d) => dayLabel(d.date)).join(", ")}${missed.length > 12 ? " and earlier" : ""}` : "No absences.";

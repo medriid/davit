@@ -66,14 +66,14 @@ class LeaveTest {
     }
 
     @Test
-    fun theLineIsTheExactFraction() {
+    fun theLineIsThePercentRoundedUp() {
         // Leave on Monday the 26th only (no classes before it): 30/39 → 30/40 is exactly 75%, still in.
         val one = snap(row(30, 39)).afterLeave(setOf(LocalDate.of(2026, 10, 26)), monday).first { it.row.classId == "VL1A" }
         assertEquals(30, one.after.attended)
         assertEquals(40, one.after.total)
         assertEquals(LeaveVerdict.Safe, one.verdict)
-        // 29/39 → 29/40 is 72.5%: below, and with few classes left this semester, out of reach.
-        val two = snap(row(29, 39)).afterLeave(setOf(LocalDate.of(2026, 10, 26)), monday).first { it.row.classId == "VL1A" }
+        // 28/39 → 28/40 is 70%: below, and with few classes left this semester, out of reach.
+        val two = snap(row(28, 39)).afterLeave(setOf(LocalDate.of(2026, 10, 26)), monday).first { it.row.classId == "VL1A" }
         assertTrue(two.after.atRisk)
         assertEquals(LeaveVerdict.OutOfReach, two.verdict)
     }

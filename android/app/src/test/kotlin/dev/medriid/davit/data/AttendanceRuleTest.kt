@@ -7,12 +7,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The 75% rule on the exact fraction: exactly 75% is in, anything below is out, however
- * VTOP rounds it for display.
+ * The 75% rule on the percentage rounded up, as VIT counts it: 74.01% is 75% and in,
+ * exactly 74% is out.
  */
 class AttendanceRuleTest {
     private fun row(attended: Int, total: Int, vtop: Int? = null) =
         AttendanceRow("X", "Course", "Theory", attended, total, vtop, "")
+
+    /** The rule written the slow way: the ceiling of the exact percentage is at least 75. */
+    private fun inLine(attended: Int, total: Int) =
+        total == 0 || Math.ceil(attended.toBigDecimal().multiply(100.toBigDecimal())
+            .divide(total.toBigDecimal(), 10, java.math.RoundingMode.UP).toDouble()) >= 75
 
     @Test
     fun exactlySeventyFiveIsIn() {
@@ -24,14 +29,25 @@ class AttendanceRuleTest {
     }
 
     @Test
-    fun seventyFourPointFiveIsOutEvenWhenVtopSays75() {
+    fun seventyFourPointFiveRoundsUpAndIsIn() {
         val r = row(149, 200, vtop = 75)
-        assertTrue(r.atRisk)
-        assertEquals(74, r.percent)
-        // 153/204 is exactly 75%; 152/203 isn't.
-        assertEquals(4, r.mustAttend)
-        assertFalse(row(149 + r.mustAttend, 200 + r.mustAttend).atRisk)
-        assertTrue(row(148 + r.mustAttend, 199 + r.mustAttend).atRisk)
+        assertFalse(r.atRisk)
+        assertEquals(75, r.percent)
+        assertEquals(0, r.mustAttend)
+        // 149/201 is 74.13%, still 75 rounded up; 149/202 is 73.76%.
+        assertEquals(1, r.canSkipNow)
+        assertFalse(row(149, 201).atRisk)
+        assertTrue(row(149, 202).atRisk)
+    }
+
+    @Test
+    fun seventyFourPointZeroOneIsInButExactlySeventyFourIsOut() {
+        assertFalse(row(7401, 10000).atRisk)
+        assertEquals(75, row(7401, 10000).percent)
+        assertTrue(row(37, 50).atRisk)
+        assertEquals(74, row(37, 50).percent)
+        // 38/51 is 74.5%.
+        assertEquals(1, row(37, 50).mustAttend)
     }
 
     @Test
@@ -43,11 +59,34 @@ class AttendanceRuleTest {
     }
 
     @Test
-    fun shownPercentNeverRoundsUp() {
-        for (total in 1..200) for (attended in 0..total) {
+    fun everyHelperAgreesWithTheRule() {
+        for (total in 0..120) for (attended in 0..total) {
             val r = row(attended, total)
-            if (r.atRisk) assertTrue("$attended/$total shows ${r.percent}%", r.percent < 75)
-            else assertTrue("$attended/$total shows ${r.percent}%", r.percent >= 75)
+            val at = "$attended/$total"
+            assertEquals(at, !inLine(attended, total), r.atRisk)
+            assertEquals("$at shows ${r.percent}%", r.atRisk, r.percent < 75)
+            assertEquals(at, r.atRisk, below(r, 75))
+            // canSkipNow is the longest run of misses that stays in.
+            val k = r.canSkipNow
+            if (!r.atRisk) {
+                assertTrue(at, inLine(attended, total + k))
+                assertFalse(at, inLine(attended, total + k + 1))
+            } else assertEquals(at, 0, k)
+            // mustAttend is the shortest run of classes that gets back in.
+            val m = r.mustAttend
+            if (r.atRisk) {
+                assertTrue(at, inLine(attended + m, total + m))
+                assertFalse(at, inLine(attended + m - 1, total + m - 1))
+            } else assertEquals(at, 0, m)
+            for (n in 0..5) {
+                assertEquals(at, !inLine(attended, total + n), r.belowAfterMissing(n))
+                assertEquals(at, row(attended, total + n).percent, r.afterMissing(n))
+            }
+            // skipTillEnd: the most of the remaining classes you can miss and still finish in.
+            for (left in 0..30) {
+                val best = (left downTo 0).firstOrNull { inLine(attended + left - it, total + left) } ?: -1
+                assertEquals("$at with $left left", best, r.skipTillEnd(left).coerceAtMost(left).coerceAtLeast(-1))
+            }
         }
     }
 }
