@@ -2,6 +2,10 @@
 
 Downloads are on the [releases page](https://github.com/medriid/davit/releases). daVIT updates itself after the first install.
 
+## 1.0.2 — 2026-12-02
+
+- The men’s hostel Special Mess menu now covers all 31 days of December on Android and desktop. Meal reminders use the published serving hours, including dinner at 7 PM.
+
 ## 1.0.1 — 2026-11-04
 
 - **Syncs every 30 minutes**: in the background at x:15 and x:45, on the phone and the computer, still never between 1 and 6 am.

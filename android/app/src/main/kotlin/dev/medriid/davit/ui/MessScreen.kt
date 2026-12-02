@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.medriid.davit.data.AlertPrefs
 import dev.medriid.davit.data.Meal
+import dev.medriid.davit.data.MealTime
+import dev.medriid.davit.data.sheetOn
 import dev.medriid.davit.data.Mess
 import dev.medriid.davit.data.MessDay
 import dev.medriid.davit.data.Messes
@@ -115,7 +117,7 @@ internal fun MessMenuScreen(route: Route) {
                 panel = MessPanel.None
             }
         }
-        if (panel == MessPanel.Bell) MealBell(mess, prefs, repo::setAlertPrefs)
+        if (panel == MessPanel.Bell) MealBell(mess.sheetOn(today)?.times.orEmpty(), prefs, repo::setAlertPrefs)
 
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -158,10 +160,10 @@ internal fun MessMenuScreen(route: Route) {
             is MessDay.Menu -> {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Meal.entries.forEachIndexed { i, meal ->
-                        MealCard(mess, meal, menu.meals[meal].orEmpty(), reminded = meal.name in prefs.meals, Modifier.printIn(i))
+                        MealCard(mess.sheetOn(date)?.times?.get(meal), meal, menu.meals[meal].orEmpty(), reminded = meal.name in prefs.meals, Modifier.printIn(i))
                     }
                 }
-                mess.timesNote?.let {
+                mess.sheetOn(date)?.timesNote?.let {
                     InkText(it, style = RisoType.small, modifier = Modifier.padding(top = 12.dp))
                 }
             }
@@ -182,9 +184,8 @@ internal fun MessMenuScreen(route: Route) {
 private fun monthLabel(month: YearMonth) = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
 
 @Composable
-private fun MealCard(mess: Mess, meal: Meal, items: List<String>, reminded: Boolean, modifier: Modifier = Modifier) {
+private fun MealCard(time: MealTime?, meal: Meal, items: List<String>, reminded: Boolean, modifier: Modifier = Modifier) {
     val inks = LocalInks.current
-    val time = mess.times[meal]
     InkCard(modifier.fillMaxWidth(), plateOffset = 3.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             InkText(meal.title, style = RisoType.title.copy(fontSize = 17.sp), modifier = Modifier.weight(1f))
@@ -266,7 +267,7 @@ private fun MessPicker(current: Mess, onPick: (Mess) -> Unit) {
 
 /** The bell: a switch per meal, how early, and what to do if notifications are off. */
 @Composable
-private fun MealBell(mess: Mess, prefs: AlertPrefs, set: (AlertPrefs) -> Unit) {
+private fun MealBell(times: Map<Meal, MealTime>, prefs: AlertPrefs, set: (AlertPrefs) -> Unit) {
     val repo = LocalRepo.current
     val state by repo.state.collectAsState()
     val context = LocalContext.current
@@ -276,7 +277,7 @@ private fun MealBell(mess: Mess, prefs: AlertPrefs, set: (AlertPrefs) -> Unit) {
         InkText("Remind me", style = RisoType.title.copy(fontSize = 17.sp))
         Spacer(Modifier.height(4.dp))
         Meal.entries.forEach { meal ->
-            val time = mess.times[meal]
+            val time = times[meal]
             val on = meal.name in prefs.meals
             if (time == null) {
                 InkText(meal.title, style = RisoType.body.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 8.dp))

@@ -356,10 +356,11 @@ function screenMess() {
   const meals = ["Breakfast", "Lunch", "Snacks", "Dinner"];
   const drawBell = () => {
     const mess = MessBook.data?.messes[0];
+    const times = mess && MessBook.sheet(mess, new Date())?.times;
     const p = AlertPrefs.get();
     bell.replaceChildren(...(open && mess ? [h("div.card.events", { style: { marginBottom: "12px" } }, label("Meal reminders"),
-      meals.map((m) => (mess.times[m]
-        ? toggleRow(m, mess.times[m], p.meals.includes(m), () => { AlertPrefs.set({ ...p, meals: p.meals.includes(m) ? p.meals.filter((x) => x !== m) : [...p.meals, m] }); drawBell(); draw(); })
+      meals.map((m) => (times?.[m]
+        ? toggleRow(m, times[m], p.meals.includes(m), () => { AlertPrefs.set({ ...p, meals: p.meals.includes(m) ? p.meals.filter((x) => x !== m) : [...p.meals, m] }); drawBell(); draw(); })
         : h("div.settingrow", null, h("div.grow", null, h("div.strong", null, m), small("No time known, so no reminder."))))),
       h("div.strong", { style: { marginTop: "10px" } }, "How early"),
       h("div", { style: { marginTop: "6px" } }, choiceRow(["When it starts", "10 min", "15 min", "30 min"], [0, 10, 15, 30].indexOf(p.beforeMeal), (i) => { AlertPrefs.set({ ...p, beforeMeal: [0, 10, 15, 30][i] }); drawBell(); })),
@@ -369,14 +370,13 @@ function screenMess() {
   const draw = () => {
     const mess = MessBook.data?.messes[0];
     if (!mess) return;
-    const month = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}`;
-    const sheet = mess.sheets.find((x) => x.month === month);
-    const row = MessBook.row(mess, at);
+    const sheet = MessBook.sheet(mess, at);
+    const row = MessBook.row(sheet, at);
     const p = AlertPrefs.get();
     box.replaceChildren(
-      small(`${mess.name} · ${mess.hostel}. ${mess.timesNote}`),
+      small(`${mess.name} · ${mess.hostel}. ${sheet?.timesNote || ""}`),
       h("div.row.wrap", { style: { margin: "10px 0" } }, button("Previous day", () => { at = Dates.addDays(at, -1); draw(); }), h("input.field", { type: "date", "aria-label": "Day", value: Dates.iso(at), style: { width: "170px" }, onchange: (e) => { const d = Dates.parse(e.target.value); if (d) { at = d; draw(); } } }), button("Next day", () => { at = Dates.addDays(at, 1); draw(); }), button("Today", () => { at = Dates.addDays(new Date(), 0); draw(); }), h("div.strong", null, Dates.long(at))),
-      row ? h("div.grid2", null, meals.map((m) => h("div.card.events", null, h("div.row", null, h("div.grow.strong", null, m), p.meals.includes(m) ? h("span.badge", null, "Reminder on") : null, mess.times[m] ? small(mess.times[m]) : null), h("div", { style: { marginTop: "4px" } }, row[m.toLowerCase()] || "Not on the sheet."))))
+      row ? h("div.grid2", null, meals.map((m) => h("div.card.events", null, h("div.row", null, h("div.grow.strong", null, m), p.meals.includes(m) ? h("span.badge", null, "Reminder on") : null, sheet.times[m] ? small(sheet.times[m]) : null), h("div", { style: { marginTop: "4px" } }, row[m.toLowerCase()] || "Not on the sheet."))))
         : empty(sheet ? "The sheet has no row for this date." : "No sheet for this month yet. Nothing is filled in for it."));
   };
   MessBook.load().then(() => { draw(); drawBell(); });

@@ -31,8 +31,8 @@ class MessTest {
 
     @Test
     fun aRowOnlyCoversOneWeekday() {
-        for (row in mess.sheets.single().rows) {
-            val weekdays = row.dates.map { LocalDate.of(2026, 11, it).dayOfWeek }.toSet()
+        for (sheet in mess.sheets) for (row in sheet.rows) {
+            val weekdays = row.dates.map { sheet.month.atDay(it).dayOfWeek }.toSet()
             assertEquals(row.dates.toString(), 1, weekdays.size)
         }
         assertEquals(DayOfWeek.SUNDAY, LocalDate.of(2026, 11, 1).dayOfWeek)
@@ -45,8 +45,15 @@ class MessTest {
     }
 
     @Test
+    fun decemberCoversEveryDateExactlyOnce() {
+        val sheet = mess.sheets.single { it.month == YearMonth.of(2026, 12) }
+        assertEquals((1..31).toList(), sheet.rows.flatMap { it.dates }.sorted())
+        assertEquals("Brownie Cake", (mess.on(sheet.month.atDay(25)) as MessDay.Menu).meals[Meal.Snacks]?.single())
+    }
+
+    @Test
     fun anotherMonthHasNoSheet() {
-        assertEquals(MessDay.NoSheet, mess.on(LocalDate.of(2026, 12, 1)))
+        assertEquals(MessDay.NoSheet, mess.on(LocalDate.of(2027, 1, 1)))
         assertEquals(MessDay.NoSheet, mess.on(LocalDate.of(2026, 10, 31)))
     }
 
@@ -78,8 +85,9 @@ class MessTest {
 
     @Test
     fun aMealWithNoKnownTimeNeverReminds() {
-        assertFalse(Meal.Dinner in mess.times)
-        assertTrue(mealReminders(AlertPrefs(meals = setOf("Dinner")), LocalDateTime.of(2026, 11, 1, 6, 0)).isEmpty())
+        assertFalse(Meal.Dinner in mess.sheets.first().times)
+        val first = mealReminders(AlertPrefs(meals = setOf("Dinner"), beforeMeal = 0), LocalDateTime.of(2026, 11, 1, 6, 0)).first()
+        assertEquals(LocalDateTime.of(2026, 12, 1, 19, 0), first.at)
     }
 
     @Test

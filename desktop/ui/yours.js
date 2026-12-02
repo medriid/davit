@@ -213,16 +213,17 @@ const Alerts = {
   meals(p, now) {
     const mess = MessBook.data?.messes[0];
     if (!mess) return [];
-    const row = MessBook.row(mess, now);
+    const sheet = MessBook.sheet(mess, now);
+    const row = MessBook.row(sheet, now);
     if (!row) return [];
     const out = [];
     const minute = now.getHours() * 60 + now.getMinutes();
     for (const meal of p.meals) {
-      const start = MessBook.startOf(mess.times[meal]);
+      const start = MessBook.startOf(sheet.times[meal]);
       if (start == null) continue;
       const left = start - minute;
       if (left < 0 || left > p.beforeMeal) continue;
-      out.push({ key: `meal:${Dates.iso(now)}|${meal}`, title: `${meal} at ${mess.times[meal].split(" to ")[0]}`, text: row[meal.toLowerCase()] || "" });
+      out.push({ key: `meal:${Dates.iso(now)}|${meal}`, title: `${meal} at ${sheet.times[meal].split(" to ")[0]}`, text: row[meal.toLowerCase()] || "" });
     }
     return out;
   },
@@ -234,9 +235,12 @@ const MessBook = {
     MessBook.loading ||= fetch("mess.json").then((r) => r.json()).then((d) => { MessBook.data = d; return d; });
     return MessBook.loading;
   },
-  row(mess, at) {
+  sheet(mess, at) {
     const month = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}`;
-    return mess.sheets.find((x) => x.month === month)?.rows.find((r) => r.dates.includes(at.getDate())) || null;
+    return mess.sheets.find((x) => x.month === month);
+  },
+  row(sheet, at) {
+    return sheet?.rows.find((r) => r.dates.includes(at.getDate())) || null;
   },
   /** "7:30 AM to 9:30 AM" as minutes from midnight. */
   startOf(range) {
